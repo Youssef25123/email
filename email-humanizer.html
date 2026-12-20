@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dot</title>
+<style>
+:root{
+  --bg:#e8edf2; --panel:#ffffff; --ink:#0f1c2e; --muted:#55657a; --line:#c5d0db;
+  --accent:#0f1c2e; --accent-ink:#ffffff; --signal:#e8890c; --bar:#0f1c2e; --bar-ink:#f2f5f8;
+  --ok:#1f7a4d; --err:#b3372f; --dot:rgba(15,28,46,.22);
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0a1320; --panel:#111f33; --ink:#e4ebf3; --muted:#8da0b6; --line:#26384f;
+    --accent:#f0a030; --accent-ink:#0a1320; --signal:#f0a030; --bar:#050b14; --bar-ink:#f2f5f8;
+    --ok:#5fc48c; --err:#ef8a82; --dot:rgba(228,235,243,.20); }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Bahnschrift,"Segoe UI",Tahoma,"Noto Naskh Arabic",system-ui,sans-serif;line-height:1.7}
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.bar,main{position:relative;z-index:1}
+.bar{background:var(--bar);color:var(--bar-ink);border-bottom:3px solid var(--signal)}
+.bar-in{max-width:760px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;margin:0;font-size:1.35rem;font-weight:700;letter-spacing:.02em}
+.brand svg{width:30px;height:30px;flex:none}
+.brand small{font-size:.8rem;font-weight:400;color:#9fb0c3;border-inline-start:1px solid #34475f;padding-inline-start:10px}
+.top-btns{display:flex;align-items:center;gap:8px}
+.state{display:flex;align-items:center;gap:6px;font-size:.82rem;color:#9fb0c3}
+.state i{width:9px;height:9px;border-radius:50%;background:var(--signal);display:inline-block}
+.state[data-on="1"] i{background:#4fd18b}
+.chip{font:inherit;font-weight:600;padding:6px 14px;border-radius:4px;border:1px solid #34475f;background:transparent;color:var(--bar-ink);cursor:pointer}
+.chip:hover{border-color:var(--signal)}
+main{max-width:760px;margin:0 auto;padding:20px}
+.sub{color:var(--muted);margin:0 0 18px}
+.box{background:color-mix(in srgb,var(--panel) 80%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:14px}
+#result{border-top:3px solid var(--signal)}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tab{flex:1;padding:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;font:inherit;font-weight:600;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+label{display:block;font-weight:700;margin:10px 0 4px}
+#p1 label,#p2 label{font-weight:800;font-size:1.08rem}
+textarea,input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:10px}
+textarea{min-height:150px;resize:vertical}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(max-width:560px){.row{grid-template-columns:1fr}.state span{display:none}.brand small{display:none}}
+button.go,button.sec{font:inherit;font-weight:600;border-radius:4px;padding:11px 18px;cursor:pointer;border:1px solid var(--accent)}
+button.go{background:var(--accent);color:var(--accent-ink);width:100%;margin-top:14px}
+button.sec{background:transparent;color:var(--ink);border-color:var(--line)}
+button.sec:hover{border-color:var(--signal)}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid var(--signal);outline-offset:2px}
+.out-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#out{white-space:pre-wrap;unicode-bidi:plaintext;margin-top:10px;min-height:60px}
+#status{color:var(--muted);margin-top:8px;min-height:1.4em}
+#status.err{color:var(--err)}
+.hint{color:var(--muted);font-size:.9rem;margin:6px 0 0}
+.warn{border-color:var(--signal);border-inline-start:4px solid var(--signal)}
+.warn button{margin-top:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<header class="bar"><div class="bar-in">
+  <h1 class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="16" cy="16" r="5.5" fill="var(--signal)"/></svg>
+    <span id="title"></span><small data-i="brandSub"></small>
+  </h1>
+  <div class="top-btns">
+    <span class="state" id="state" data-on="0"><i></i><span id="stateTxt"></span></span>
+    <button class="chip" id="langBtn" aria-label="Language"></button>
+    <button class="chip" id="setBtn"></button>
+  </div>
+</div></header>
+<main>
+
+  <!-- Main page -->
+  <section id="pageMain">
+    <p class="sub" data-i="sub"></p>
+    <div class="box warn" id="noKey" hidden>
+      <span data-i="needKey"></span><br>
+      <button class="sec" id="toSet" data-i="openSettings"></button>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="t1" aria-selected="true" data-i="tab1"></button>
+      <button class="tab" role="tab" id="t2" aria-selected="false" data-i="tab2"></button>
+    </div>
+
+    <div class="box">
+      <div id="p1">
+        <label for="draft" data-i="draftL"></label>
+        <textarea id="draft" data-ph="draftP"></textarea>
+      </div>
+      <div id="p2" hidden>
+        <label for="idea" data-i="ideaL"></label>
+        <textarea id="idea" data-ph="ideaP"></textarea>
+        <label for="orig" data-i="origL"></label>
+        <textarea id="orig" style="min-height:90px"></textarea>
+      </div>
+
+      <div class="row">
+        <div><label for="lang" data-i="langL"></label>
+          <select id="lang">
+            <option value="same" data-i="langSame"></option>
+            <option value="English">English</option>
+            <option value="Arabic" data-i="langAr"></option>
+          </select></div>
+        <div><label for="tone" data-i="toneL"></label>
+          <select id="tone">
+            <option value="friendly and professional" data-i="tone1"></option>
+            <option value="formal" data-i="tone2"></option>
+            <option value="direct and short" data-i="tone3"></option>
+            <option value="casual" data-i="tone4"></option>
+          </select></div>
+        <div><label for="len" data-i="lenL"></label>
+          <select id="len">
+            <option value="same as the original" data-i="len1"></option>
+            <option value="shorter" data-i="len2"></option>
+            <option value="very short" data-i="len3"></option>
+          </select></div>
+      </div>
+      <label for="extra" data-i="extraL"></label>
+      <input id="extra" data-ph="extraP">
+      <button class="go" id="go" data-i="go"></button>
+      <div id="status" role="status"></div>
+    </div>
+
+    <div class="box" id="result" hidden>
+      <div class="out-head"><strong data-i="result"></strong>
+        <span><button class="sec" id="again" data-i="again"></button> <button class="sec" id="copy" data-i="copy"></button></span></div>
+      <div id="out"></div>
+      <p class="hint" id="usage"></p>
+    </div>
+  </section>
+
+  <!-- Settings page -->
+  <section id="pageSet" hidden>
+    <div class="box">
+      <label for="brand" data-i="brandL"></label>
+      <input id="brand" maxlength="30" data-ph="brandP">
+      <p class="hint" data-i="brandHint"></p>
+      <label for="key">Gemini API key</label>
+      <input id="key" type="password" autocomplete="off" placeholder="AIza..." dir="ltr">
+      <p class="hint" data-i="keyHint"></p>
+      <label for="model" data-i="modelL"></label>
+      <select id="model" dir="ltr">
+        <option value="gemini-3.5-flash">Gemini 3.5 Flash</option>
+        <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
+        <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite</option>
+      </select>
+      <p class="hint" data-i="modelHint"></p>
+      <p class="hint" id="totalUse"></p>
+      <button class="sec" id="resetUse" data-i="resetUse"></button>
+      <button class="go" id="save" data-i="save"></button>
+      <div id="saved" class="hint" role="status"></div>
+    </div>
+    <button class="sec" id="back" data-i="back"></button>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const T = {
+  ar:{
+    title:'Dot', brandL:'اسم الشركة / البرنامج', brandP:'Dot', brandHint:'الاسم اللي بيظهر في الهيدر وعنوان التبويب. سيبه فاضي ويرجع Dot.', brandSub:'مكتب الإيميلات', stateOk:'المفتاح محفوظ على الجهاز', stateNo:'مفيش مفتاح', langBtn:'English', setBtn:'⚙ الإعدادات',
+    sub:'اكتب إيميلات بصوتك أنت. المفتاح محفوظ على جهازك، والطلبات بتروح لجوجل بس.',
+    needKey:'لازم تحط مفتاح Gemini الأول.', openSettings:'افتح الإعدادات',
+    tab1:'عندي مسودة، خليها طبيعية', tab2:'عندي فكرة، اكتب الإيميل',
+    draftL:'المسودة (من أي AI أو من كتابتك)', draftP:'الصق الإيميل هنا',
+    ideaL:'قول الفكرة بأي طريقة', ideaP:'مثلاً: عايز أرد على العميل وأقوله التسليم هيتأخر يومين وأعتذر بشكل بسيط',
+    origL:'الإيميل اللي بترد عليه (اختياري)',
+    langL:'لغة الإيميل', langSame:'زي النص', langAr:'عربي',
+    toneL:'النبرة', tone1:'ودودة ومهنية', tone2:'رسمية', tone3:'مباشرة وقصيرة', tone4:'كاجوال',
+    lenL:'الطول', len1:'زي الأصل', len2:'أقصر', len3:'قصير جداً',
+    extraL:'ملاحظات عن أسلوبك (اختياري)', extraP:'مثلاً: أنا بوقّع باسم أحمد، وبحب الجمل القصيرة',
+    go:'اكتب', result:'النتيجة', again:'نسخة تانية', copy:'نسخ', copied:'اتنسخ',
+    keyHint:'المفتاح بيتحفظ في متصفحك بس، وبيتبعت لجوجل بس. تجيبه من aistudio.google.com/apikey',
+    modelL:'الموديل', resetUse:'صفر العداد', lvLow:'قليل', lvMid:'متوسط', lvHigh:'كتير', modelHint:'الموديلات دي متاحة في الباقة المجانية. حدود الاستخدام المجاني بتتغير من جوجل.', save:'حفظ', back:'رجوع', savedMsg:'اتحفظ.',
+    writing:'بكتب...', errDraft:'الصق المسودة الأول.', errIdea:'اكتب الفكرة الأول.',
+    errKey:'حط مفتاح Gemini في الإعدادات الأول.', errGen:'حصل خطأ: ', errEmpty:'مفيش رد من الموديل. جرب تاني.'
+  },
+  en:{
+    title:'Dot', brandL:'Company / app name', brandP:'Dot', brandHint:'Shown in the header and the browser tab. Leave empty to go back to Dot.', brandSub:'Email desk', stateOk:'Key stored on this device', stateNo:'No key', langBtn:'عربي', setBtn:'⚙ Settings',
+    sub:'Write emails in your own voice. Your key stays on this device and requests go only to Google.',
+    needKey:'Add your Gemini API key first.', openSettings:'Open settings',
+    tab1:'I have a draft, make it natural', tab2:'I have an idea, write the email',
+    draftL:'Draft (from any AI or your own writing)', draftP:'Paste the email here',
+    ideaL:'Tell me the idea, any way you like', ideaP:'e.g. Reply to the client, delivery will be two days late, apologize simply',
+    origL:'The email you are replying to (optional)',
+    langL:'Email language', langSame:'Same as input', langAr:'Arabic',
+    toneL:'Tone', tone1:'Friendly and professional', tone2:'Formal', tone3:'Direct and short', tone4:'Casual',
+    lenL:'Length', len1:'Same as original', len2:'Shorter', len3:'Very short',
+    extraL:'Notes about your style (optional)', extraP:'e.g. I sign as Ahmed, I like short sentences',
+    go:'Write', result:'Result', again:'Try another', copy:'Copy', copied:'Copied',
+    keyHint:'The key is saved in this browser only and is sent only to Google. Get one at aistudio.google.com/apikey',
+    modelL:'Model', resetUse:'Reset counter', lvLow:'low', lvMid:'medium', lvHigh:'high', modelHint:'These are available on the free tier. Google may change the free limits.', save:'Save', back:'Back', savedMsg:'Saved.',
+    writing:'Writing...', errDraft:'Paste the draft first.', errIdea:'Write the idea first.',
+    errKey:'Add your Gemini key in Settings first.', errGen:'Error: ', errEmpty:'The model returned nothing. Try again.'
+  }
+};
+let ui = 'ar', mode = 1;
+
+function store(k, v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k, v);}catch(e){ return null; } }
+const t = k => T[ui][k];
+
+function brandName(){ return (store('gn')||'').trim() || 'Dot'; }
+function applyLang(){
+  document.documentElement.lang = ui;
+  document.documentElement.dir = ui==='ar' ? 'rtl' : 'ltr';
+  document.title = brandName();
+  $('title').textContent = brandName();
+  $('langBtn').textContent = t('langBtn');
+  $('setBtn').textContent = t('setBtn');
+  document.querySelectorAll('[data-i]').forEach(e => e.textContent = t(e.dataset.i));
+  document.querySelectorAll('[data-ph]').forEach(e => e.placeholder = t(e.dataset.ph));
+  updateState();
+}
+function updateState(){
+  const on = !!(store('gk')||'').trim();
+  $('state').dataset.on = on ? '1' : '0';
+  $('stateTxt').textContent = t(on ? 'stateOk' : 'stateNo');
+}
+function show(page){
+  $('pageMain').hidden = page!=='main'; $('pageSet').hidden = page!=='set';
+  $('setBtn').hidden = page==='set';
+  if(page==='main') $('noKey').hidden = !!(store('gk')||'').trim();
+  window.scrollTo(0,0);
+}
+function setMode(m){
+  mode = m;
+  $('t1').setAttribute('aria-selected', m===1); $('t2').setAttribute('aria-selected', m===2);
+  $('p1').hidden = m!==1; $('p2').hidden = m!==2;
+}
+
+ui = store('gui') || 'ar';
+$('key').value = store('gk') || '';
+$('brand').value = store('gn') || '';
+$('model').value = store('gm') || 'gemini-3.5-flash';
+if(!$('model').value) $('model').value = 'gemini-3.5-flash';
+applyLang();
+show(store('gk') ? 'main' : 'main');
+
+$('langBtn').onclick = () => { ui = ui==='ar' ? 'en' : 'ar'; store('gui', ui); applyLang(); renderTotal(); if(lastUse) $('usage').textContent = usageText(...lastUse); };
+$('setBtn').onclick = () => { $('saved').textContent=''; renderTotal(); show('set'); };
+$('toSet').onclick = () => show('set');
+$('back').onclick = () => show('main');
+$('save').onclick = () => {
+  store('gn', $('brand').value.trim()); store('gk', $('key').value.trim()); store('gm', $('model').value);
+  $('saved').textContent = t('savedMsg'); updateState(); applyLang();
+};
+$('resetUse').onclick = () => { store('gtot','0'); renderTotal(); };
+$('t1').onclick = () => setMode(1); $('t2').onclick = () => setMode(2);
+
+const RULES = `You write emails that sound like a real person typed them quickly and carefully, not like an AI.
+Rules:
+- Keep every fact, name, date, number and request exactly as given. Add nothing new: no invented details, promises or deadlines.
+- Start with the point. No "I hope this email finds you well", no "I wanted to reach out", no "Thank you for your prompt response" unless the context truly needs it.
+- Avoid these AI tells: "delve", "leverage", "streamline", "ensure", "kindly note", "please don't hesitate", "I trust this", "moreover", "furthermore", "in conclusion", "rest assured", "seamless", "robust".
+- No em dashes. No bullet lists or bold unless the content is truly a list. No three-part rhythmic lists ("fast, simple, and reliable").
+- Use contractions and plain words. Mix short and medium sentences. Slight informality is fine.
+- One closing line at most, then the sign-off. No over-apologizing, no over-thanking, no pile-up of exclamation marks.
+- If the target language is Arabic, write natural everyday professional Arabic (not stiff textbook Arabic); if the user wrote in Egyptian dialect keep it light, not slangy.
+- Output only the email (with a subject line only if asked or if it is a new email). No explanations, no quotes around it.`;
+
+
+function fmt(n){ return Number(n).toLocaleString(ui==='ar' ? 'ar-EG' : 'en-US'); }
+function level(n){ return n < 1500 ? t('lvLow') : n < 4000 ? t('lvMid') : t('lvHigh'); }
+function usageText(inp, outp, th, tot){
+  if(ui==='ar'){
+    return `التوكنز: دخل ${fmt(inp)} · طلع ${fmt(outp)}` + (th ? ` · تفكير ${fmt(th)}` : '') + ` · الإجمالي ${fmt(tot)} (${level(tot)})`;
+  }
+  return `Tokens: in ${fmt(inp)} · out ${fmt(outp)}` + (th ? ` · thinking ${fmt(th)}` : '') + ` · total ${fmt(tot)} (${level(tot)})`;
+}
+function renderTotal(){
+  const n = parseInt(store('gtot')||'0',10) || 0;
+  $('totalUse').textContent = (ui==='ar' ? 'إجمالي التوكنز المستخدمة من الصفحة دي: ' : 'Total tokens used from this page: ') + fmt(n);
+}
+let lastUse = null;
+
+async function run(){
+  const key = (store('gk')||'').trim();
+  if(!key){ show('set'); return; }
+  const lang = $('lang').value;
+  let task;
+  if(mode===1){
+    const d = $('draft').value.trim();
+    if(!d) return say(t('errDraft'), 'err');
+    task = `Rewrite this draft email so it reads human and natural, following the rules.\n\nDRAFT:\n${d}`;
+  } else {
+    const i = $('idea').value.trim();
+    if(!i) return say(t('errIdea'), 'err');
+    const o = $('orig').value.trim();
+    task = `Write an email from this idea.\n\nIDEA:\n${i}` + (o ? `\n\nEMAIL I AM REPLYING TO:\n${o}` : '');
+  }
+  task += `\n\nTone: ${$('tone').value}. Length: ${$('len').value}. Language: ${lang==='same' ? 'same language as the input' : lang}.`;
+  if($('extra').value.trim()) task += `\nAbout my style: ${$('extra').value.trim()}`;
+
+  $('go').disabled = true; $('again').disabled = true; say(t('writing'));
+  try{
+    const model = encodeURIComponent(store('gm') || 'gemini-3.5-flash');
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body: JSON.stringify({
+        systemInstruction:{parts:[{text:RULES}]},
+        contents:[{role:'user',parts:[{text:task}]}],
+        generationConfig:{temperature:1.0}
+      })
+    });
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.error?.message || ('HTTP '+r.status));
+    const out = j.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim();
+    if(!out) throw new Error(t('errEmpty'));
+    $('out').textContent = out; $('result').hidden = false; say('');
+    const u = j.usageMetadata || {};
+    const inp = u.promptTokenCount||0, outp = u.candidatesTokenCount||0, th = u.thoughtsTokenCount||0;
+    const tot = u.totalTokenCount || (inp+outp+th);
+    lastUse = [inp,outp,th,tot]; $('usage').textContent = usageText(...lastUse);
+    store('gtot', String((parseInt(store('gtot')||'0',10)||0) + tot));
+    $('result').scrollIntoView({behavior:'smooth'});
+  }catch(e){ say(t('errGen') + e.message, 'err'); }
+  finally{ $('go').disabled = false; $('again').disabled = false; }
+}
+function say(m, c){ const s=$('status'); s.textContent=m; s.className=c||''; }
+
+$('go').onclick = run; $('again').onclick = run;
+$('copy').onclick = async () => {
+  try{ await navigator.clipboard.writeText($('out').textContent); }
+  catch(e){ const r=document.createRange(); r.selectNodeContents($('out')); const s=getSelection(); s.removeAllRanges(); s.addRange(r); }
+  $('copy').textContent = t('copied');
+  setTimeout(()=>$('copy').textContent = t('copy'), 1500);
+};
+</script>
+<script>
+/* Interactive dot grid: dots near the cursor grow, light up and orbit in random 3D planes */
+(() => {
+  const cv = document.getElementById('bg'), ctx = cv.getContext('2d');
+  const GAP = 28, BASE = 1.5, RADIUS = 170, SPEED = 1.4, HOVER_SCALE = 2.6;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W, H, dpr, dots = [], mx = -999, my = -999, act = 0, target = 0, colBase = '#888', colHot = '#e8890c', frame = 0;
+
+  function build(){
+    dpr = window.devicePixelRatio || 1;
+    W = innerWidth; H = innerHeight;
+    cv.width = W*dpr; cv.height = H*dpr;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    dots = [];
+    for(let y = GAP/2; y < H; y += GAP)
+      for(let x = GAP/2; x < W; x += GAP)
+        dots.push({x, y, inc: Math.random()*Math.PI, asc: Math.random()*Math.PI*2, ph: Math.random()*Math.PI*2});
+  }
+  function colors(){
+    const cs = getComputedStyle(document.documentElement);
+    colBase = cs.getPropertyValue('--dot').trim() || colBase;
+    colHot = cs.getPropertyValue('--signal').trim() || colHot;
+  }
+  function draw(ts){
+    const t = ts/1000;
+    if(frame++ % 30 === 0) colors();
+    act += (target - act) * 0.07;           // smooth wind-down when the cursor leaves
+    ctx.clearRect(0,0,W,H);
+    // base dots (one batch)
+    ctx.fillStyle = colBase; ctx.beginPath();
+    const hot = [];
+    for(const d of dots){
+      const dx = d.x - mx, dy = d.y - my, dist = Math.hypot(dx,dy);
+      let w = Math.max(0, 1 - dist/RADIUS); w = w*w*(3-2*w) * act;
+      if(w < 0.02){ ctx.moveTo(d.x+BASE, d.y); ctx.arc(d.x, d.y, BASE, 0, 6.2832); }
+      else hot.push([d, w]);
+    }
+    ctx.fill();
+    // active dots
+    ctx.fillStyle = colHot;
+    for(const [d, w] of hot){
+      let X = 0, Y = 0, Z = 0;
+      if(!calm){
+        const a = t*SPEED + d.ph, rad = 6 + 22*w;
+        const lx = rad*Math.cos(a), ly = rad*Math.sin(a)*Math.cos(d.inc);
+        Z = rad*Math.sin(a)*Math.sin(d.inc);
+        X = lx*Math.cos(d.asc) - ly*Math.sin(d.asc);
+        Y = lx*Math.sin(d.asc) + ly*Math.cos(d.asc);
+      }
+      const r = BASE * (1 + HOVER_SCALE*w) * (1 + Z/90);
+      ctx.globalAlpha = Math.min(1, 0.25 + 0.75*w);
+      ctx.beginPath(); ctx.arc(d.x+X, d.y+Y, Math.max(.6, r), 0, 6.2832); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(draw);
+  }
+  addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; target = 1; });
+  document.documentElement.addEventListener('pointerleave', () => target = 0);
+  addEventListener('blur', () => target = 0);
+  new ResizeObserver(build).observe(document.documentElement);
+  build(); colors(); requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
